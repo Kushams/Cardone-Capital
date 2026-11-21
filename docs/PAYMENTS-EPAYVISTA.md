@@ -42,6 +42,20 @@ settles as USDC to the merchant account's payout wallet.
    log records it, and the client and staff inbox are notified. Anything
    else flips the session to NEEDS_REVIEW and notifies staff only.
 
+## Manual crypto option
+
+Beside the card button, the Send Funds step also offers a manual crypto
+option modelled on the World Bridge Meridian site: the investor picks a
+coin, then a network, and is shown that wallet's address with a QR code and
+a copy button (`src/app/investor/(app)/opportunities/[id]/CryptoPayPanel.tsx`;
+the 20 options over 6 wallets live in `src/data/cryptoPayments.ts`). After
+sending, the investor pastes the transaction hash into the panel's report
+form. The report lands in `crypto_payment_reports` (migration 0009) as
+REPORTED, staff are notified at the staff inbox, and the investor gets a
+"reference received" email. **A report never credits a commitment by
+itself** — staff verify the transfer on-chain and credit it manually, the
+same manual check as a wire. One report per transaction hash.
+
 ## Configuration (Worker secrets)
 
 - `EPV_API_KEY` — merchant account API key (creates sessions, reads orders).
@@ -65,6 +79,9 @@ its own ePayVista merchant account with its own payout wallet, and:**
    (provider API: `POST /api/v1/merchant/callback`), retiring the fan-out
    function for the portal.
 3. Confirm the payout wallet in the provider dashboard belongs to Cardone.
+4. Replace every wallet address in `src/data/cryptoPayments.ts` with
+   Cardone Capital's own wallets (or empty the list to switch the manual
+   crypto option off) — those addresses are the builder's demo wallets too.
 
 Until that swap is done, card funding is a demonstration of the flow, not a
 production payment rail — the same status the Bitcoin plan

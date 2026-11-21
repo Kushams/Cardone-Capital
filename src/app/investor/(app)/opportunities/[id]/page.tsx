@@ -9,6 +9,7 @@ import { documentsFor } from "@/lib/docviews";
 import FundDocuments from "@/components/FundDocuments";
 import { cardPaymentsEnabled } from "@/lib/payments";
 import { payByCardAction } from "./pay-actions";
+import { CryptoPayPanel } from "./CryptoPayPanel";
 import { fmtUSD } from "@/lib/catalog";
 import { heroFor } from "@/lib/images";
 import Card from "@/components/Card";
@@ -112,7 +113,10 @@ export default async function OfferingDetail({ params, searchParams }: { params:
                   <p className="text-xs muted mt-2">Pay by card opens our payment provider&apos;s secure checkout for your outstanding balance of {fmtUSD(balance)}; the site itself never sees your card number. Your commitment is marked funded automatically once the payment confirms. You can also wire funds using the instructions in your subscription documents.</p>
                 )}
                 {!payEnabled && (
-                  <p className="text-xs muted mt-2">STUB: Edit / “I sent my capital” are placeholders; no payment or funds-transfer integration exists in this build.</p>
+                  <p className="text-xs muted mt-2">Card payments are not connected in this build; you can wire funds using the instructions in your subscription documents, or use the crypto option below.</p>
+                )}
+                {!funded && (
+                  <CryptoPayPanel offeringPortalId={o.portalId} balanceText={fmtUSD(balance)} />
                 )}
               </Card>
             </>
