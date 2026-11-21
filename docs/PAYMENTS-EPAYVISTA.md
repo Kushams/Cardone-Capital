@@ -25,6 +25,10 @@ settles as USDC to the merchant account's payout wallet.
    Bridge Meridian repo at `supabase/functions/epv-fanout/`) on the same
    host as WBM's own receiver — an earlier Cloudflare Worker version
    (`tools/epv-router/`) was superseded for that reason and is not used.
+   The registered callback URL is
+   `https://rkevnmqofvqdmjujlrvd.supabase.co/functions/v1/be27534a-8838-419d-ace3-886197006378`
+   (the deploy API assigned the function a UUID slug; in the Supabase
+   dashboard it is the function named `epv-fanout` in the WBM project).
    Each receiver only ever acts on payments it created itself (matched by
    the stored reference), so notifications stay separated by business:
    portal payments notify the investor and invest@cardonecapitalportal.us,
