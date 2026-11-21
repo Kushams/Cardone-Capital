@@ -16,13 +16,15 @@ export async function GET() {
   const instPath = new Map(inst.map((r) => [r.id, (r.executed_file_path ?? r.generated_file_path) as string | null]));
   const ups = must(await supabase().from("client_uploads").select("id, file_path").eq("client_id", u.clientId)) as any[];
   const upPath = new Map(ups.map((r) => [r.id, r.file_path as string]));
+  const sdocs = must(await supabase().from("staff_documents").select("id, file_path").eq("client_id", u.clientId)) as any[];
+  const staffPath = new Map(sdocs.map((r) => [r.id, r.file_path as string]));
 
   const used = new Set<string>();
   const entries: ZipEntry[] = [];
   for (const row of all) {
     const kind = row.id[0];
     const numId = Number(row.id.slice(1));
-    const rel = kind === "t" ? tplPath.get(numId) : kind === "i" ? instPath.get(numId) : kind === "u" ? upPath.get(numId) : null;
+    const rel = kind === "t" ? tplPath.get(numId) : kind === "i" ? instPath.get(numId) : kind === "u" ? upPath.get(numId) : kind === "s" ? staffPath.get(numId) : null;
     if (!rel) continue;
     let name = row.name.replace(/[\\/:*?"<>|]/g, "-").trim();
     const ext = rel.split(".").pop() ?? "pdf";

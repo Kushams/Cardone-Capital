@@ -10,6 +10,7 @@ export interface Performance { irr?: string; coc?: string; multiple?: string; pr
 export interface Offering {
   kind: "new" | "recent"; portalId: number; slug: string; name: string; sortOrder: number;
   isNew?: boolean; inProgress?: boolean; heroTag?: string;
+  acceptingNew?: boolean; // staff toggle (operator console → Offerings): false hides it from the Opportunities list
   cardImage?: string; // real card photo (dashboard Recent Offerings / New Offerings list)
   heroSlug?: string;  // images/new-offerings/<heroSlug>-hero.* when it exists; until then the card photo fills the hero slot
   pricePerShare?: string; targetRaise?: string; minimumInvestment?: string; investmentPeriod?: string;

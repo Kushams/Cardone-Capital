@@ -7,9 +7,11 @@ import { packetName } from "./personalise";
 export interface DocRow { id: string; name: string; href: string; investment: string; investmentPortalId: number; entity: string | null; type: string; year: number | null; shared: string; sharedISO: string; dot: boolean }
 export interface SigRow { id: number; pageId: number; requested: string; requestedISO: string; docName: string; docHref: string; investment: string; entity: string }
 
-/** Static shared masters (per fund) + the client's own signed/executed instances. Membership comes from manifest `appearsIn`. */
+/** Static shared masters (per fund) + the client's own signed/executed instances. Membership comes from manifest `appearsIn`.
+ *  WIRE_INSTRUCTIONS masters are NEVER listed: a wire document is only ever the per-client copy staff
+ *  issue for a specific commitment (an ISSUED instance below), so a stale shared account can never be shown. */
 export async function documentsFor(clientId: number): Promise<{ all: DocRow[]; byFund: Map<number, DocRow[]>; fundNames: Map<number, string> }> {
-  const tpls = (await listTemplates()).filter((t) => t.offeringPortalId != null);
+  const tpls = (await listTemplates()).filter((t) => t.offeringPortalId != null && t.docType !== "WIRE_INSTRUCTIONS");
   const toRow = (t: (typeof tpls)[number]): DocRow => ({ id: "t" + t.id, name: t.displayName, href: templateHref(t.id), investment: t.offeringName!, investmentPortalId: t.offeringPortalId!, entity: null,
     type: t.label, year: t.year, shared: t.shared, sharedISO: t.sharedISO, dot: dotRule(t.offeringPortalId, t.docType) });
   const inst = must(await supabase().from("document_instances").select(`
@@ -23,6 +25,23 @@ export async function documentsFor(clientId: number): Promise<{ all: DocRow[]; b
     return { id: "i" + r.id, name: "EXECUTED " + r.document_templates.display_name, href: `/investor/files/instances/${r.id}`, investment: r.commitments.offerings.name, investmentPortalId: r.commitments.offerings.portal_id, entity: r.investing_entities.name, type: "Agreements",
       year: new Date(r.signed_at).getFullYear(), shared: mdyFromISO(sa), sharedISO: sa, dot: false };
   });
+  const wire = must(await supabase().from("document_instances").select(`
+      id, requested_at,
+      document_templates!inner ( display_name, doc_type_label ),
+      investing_entities!inner ( name ),
+      commitments!inner ( offerings!inner ( name, portal_id ) )`)
+    .eq("client_id", clientId).eq("status", "ISSUED").eq("document_templates.doc_type", "WIRE_INSTRUCTIONS")) as any[];
+  const wireRows: DocRow[] = wire.map((r) => {
+    const iso = String(r.requested_at).slice(0, 10);
+    return { id: "i" + r.id, name: r.document_templates.display_name, href: `/investor/files/instances/${r.id}`, investment: r.commitments.offerings.name, investmentPortalId: r.commitments.offerings.portal_id, entity: r.investing_entities.name, type: r.document_templates.doc_type_label ?? "Wire Instructions",
+      year: new Date(r.requested_at).getFullYear(), shared: mdyFromISO(iso), sharedISO: iso, dot: false };
+  });
+  const staffDocs = must(await supabase().from("staff_documents").select("id, display_name, created_at").eq("client_id", clientId).eq("status", "ACTIVE")) as any[];
+  const staffRows: DocRow[] = staffDocs.map((r) => {
+    const iso = String(r.created_at).slice(0, 10);
+    return { id: "s" + r.id, name: r.display_name, href: `/investor/files/staff/${r.id}`, investment: "From our team", investmentPortalId: 0, entity: null, type: "Document",
+      year: new Date(r.created_at).getFullYear(), shared: mdyFromISO(iso), sharedISO: iso, dot: false };
+  });
   const ups = must(await supabase().from("client_uploads").select("id, original_name, uploaded_at").eq("client_id", clientId)) as any[];
   const upRows: DocRow[] = ups.map((r) => {
     const iso = String(r.uploaded_at).slice(0, 10);
@@ -30,11 +49,11 @@ export async function documentsFor(clientId: number): Promise<{ all: DocRow[]; b
     return { id: "u" + r.id, name: r.original_name, href: `/investor/files/uploads/${r.id}`, investment: "Your uploads", investmentPortalId: 0, entity: null,
       type: ext === "PDF" ? "PDF" : ["PNG", "JPG", "JPEG"].includes(ext) ? "Image" : "Document", year: new Date(r.uploaded_at).getFullYear(), shared: mdyFromISO(iso), sharedISO: iso, dot: false };
   });
-  const all = [...tpls.filter((t) => t.appearsIn.includes("all-documents")).map(toRow), ...instRows, ...upRows].sort((a, b) => b.sharedISO.localeCompare(a.sharedISO));
+  const all = [...tpls.filter((t) => t.appearsIn.includes("all-documents")).map(toRow), ...instRows, ...wireRows, ...staffRows, ...upRows].sort((a, b) => b.sharedISO.localeCompare(a.sharedISO));
   const byFund = new Map<number, DocRow[]>(); const fundNames = new Map<number, string>();
   for (const pid of [81, 86, 87, 88]) {
     const fundTpls = tpls.filter((t) => t.offeringPortalId === pid && t.appearsIn.some((a) => a.startsWith("by-investment:")));
-    const mine = instRows.filter((r) => r.investmentPortalId === pid);
+    const mine = [...instRows, ...wireRows].filter((r) => r.investmentPortalId === pid);
     byFund.set(pid, [...fundTpls.map(toRow), ...mine].sort((a, b) => b.sharedISO.localeCompare(a.sharedISO)));
     fundNames.set(pid, tpls.find((t) => t.offeringPortalId === pid)?.offeringName ?? "");
   }

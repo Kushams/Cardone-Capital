@@ -7,7 +7,7 @@ import { NewCard } from "@/components/OfferingBits";
 export const metadata: Metadata = { title: pageTitle("New Offerings") };
 
 export default async function NewOfferings() {
-  const offerings = await getOfferings("new");
+  const offerings = (await getOfferings("new")).filter((o) => o.acceptingNew !== false);
   return (
     <div className="max-w-[1180px]">
       <PageTitle>New Offerings</PageTitle>

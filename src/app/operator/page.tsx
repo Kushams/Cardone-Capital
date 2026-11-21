@@ -3,6 +3,8 @@ import { must, supabase } from "@/lib/supabase";
 import { operatorKeyIsDefault } from "@/lib/operator";
 import { currentOperator, inviteAction, reissueAction, revokeAction, commitmentAction, operatorLogout, addOperatorAction, resetOperatorAction, removeOperatorAction } from "./actions";
 import OperatorLogin from "./OperatorLogin";
+import { OperatorNav } from "./OperatorNav";
+import Link from "next/link";
 import { NEW_OFFERINGS } from "@/data/seed-data";
 import { listOperators } from "@/lib/operators";
 import { listActivity } from "@/lib/activity";
@@ -23,11 +25,24 @@ export default async function Operator({ searchParams }: { searchParams: Promise
   const rows = authRows.map((a) => ({ email: a.email, status: a.status, x: a.invite_expires_at, p: a.token_purpose, ob: obByEmail.get(a.email) ?? null }));
   const outbox = must(await sb.from("outbox").select("id, to_email, subject, body, created_at").order("id", { ascending: false }).limit(10)) as any[];
   const clients = rows.filter((r) => r.ob);
+  const countOf = async (q: PromiseLike<{ count: number | null }>) => (await q).count ?? 0;
+  const [pendingSigs, cryptoWaiting, cardReview] = await Promise.all([
+    countOf(sb.from("signature_requests").select("id", { count: "exact", head: true }).in("status", ["PENDING", "AGREED"])),
+    countOf(sb.from("crypto_payment_reports").select("id", { count: "exact", head: true }).eq("status", "REPORTED")),
+    countOf(sb.from("card_payment_sessions").select("id", { count: "exact", head: true }).eq("status", "NEEDS_REVIEW")),
+  ]);
   const th = "py-2 px-2 text-left";
   return (
     <div className="min-h-screen bg-white text-[#212529]">{banner}
       <main className="max-w-[1000px] mx-auto p-6 space-y-8">
         <div className="flex justify-between items-center"><h1 className="text-3xl font-bold">Access allowlist</h1><div className="flex items-center gap-4"><span className="text-sm muted">{me.kind === "account" ? <>Signed in as <b>{me.operator.email}</b> · {me.operator.role === "SUPERADMIN" ? "Super admin" : "Staff"}</> : "Signed in via recovery passphrase"}</span><form action={operatorLogout}><button className="text-brand cursor-pointer">Lock</button></form></div></div>
+        <OperatorNav active="overview" />
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <Link href="/operator/clients" className="border rounded p-3 block"><p className="text-2xl font-bold">{clients.length}</p><p className="text-sm muted">Clients onboarded →</p></Link>
+          <Link href="/operator/signatures" className="border rounded p-3 block"><p className="text-2xl font-bold">{pendingSigs}</p><p className="text-sm muted">Signatures pending →</p></Link>
+          <Link href="/operator/payments" className="border rounded p-3 block"><p className="text-2xl font-bold">{cryptoWaiting}</p><p className="text-sm muted">Crypto reports to verify →</p></Link>
+          <Link href="/operator/payments" className="border rounded p-3 block"><p className="text-2xl font-bold">{cardReview}</p><p className="text-sm muted">Card payments to review →</p></Link>
+        </div>
         {sp.ok && <p role="status" className="p-3 rounded bg-[#d1e7dd]">Done.</p>}{sp.err && <p role="alert" className="p-3 rounded bg-[#f8d7da]">{sp.err}</p>}
         <form action={inviteAction} className="flex gap-3 items-end"><label className="flex-1"><span className="label">Add client email (after your conversation with them)</span><input name="email" type="email" required className="input" placeholder="client@example.com" /></label><button className="btn btn-primary">Invite</button></form>
         <table className="w-full text-sm"><thead><tr className="border-b"><th className={th}>Email</th><th className={th}>Status</th><th className={th}>Link</th><th className={th}>Onboarded</th><th /></tr></thead>
