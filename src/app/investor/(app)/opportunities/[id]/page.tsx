@@ -7,6 +7,8 @@ import { getClient, getCommitments, getEntities, getOffering, getPendingSignatur
 import { findTemplateByDisplay, templateHref } from "@/lib/docs";
 import { documentsFor } from "@/lib/docviews";
 import FundDocuments from "@/components/FundDocuments";
+import { cardPaymentsEnabled } from "@/lib/payments";
+import { payByCardAction } from "./pay-actions";
 import { fmtUSD } from "@/lib/catalog";
 import { heroFor } from "@/lib/images";
 import Card from "@/components/Card";
@@ -22,8 +24,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 const Alert = () => <svg width="22" height="22" viewBox="0 0 24 24" aria-label="Incomplete" role="img"><circle cx="12" cy="12" r="11" fill="#d9534f" /><rect x="11" y="5.500" width="2" height="9" fill="#fff" /><circle cx="12" cy="18" r="1.300" fill="#fff" /></svg>;
 const Check = () => <svg width="22" height="22" viewBox="0 0 24 24" aria-label="Complete" role="img"><circle cx="12" cy="12" r="11" fill="#3c8627" /><path d="M6.500 12.500l3.500 3.500 7.500-8" stroke="#fff" strokeWidth="2.400" fill="none" /></svg>;
 
-export default async function OfferingDetail({ params }: { params: Promise<{ id: string }> }) {
+export default async function OfferingDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ payment?: string }> }) {
   const { id } = await params;
+  const sp = await searchParams;
   const o = await getOffering("new", Number(id));
   if (!o) notFound();
   const u = await requireUser(`/investor/opportunities/${id}`);
@@ -43,6 +46,15 @@ export default async function OfferingDetail({ params }: { params: Promise<{ id:
     ["Investment Period", o.investmentPeriod], ["Preferred Return", o.preferredReturn?.replace(".00%", "%")], ["Distribution Schedule", o.distributionSchedule],
   ];
   const investHref = `/investor/opportunities/${o.portalId}/invest`;
+  const payEnabled = cardPaymentsEnabled();
+  const funded = !!mine && (mine.contributed ?? 0) >= mine.desired;
+  const balance = mine ? mine.desired - (mine.contributed ?? 0) : 0;
+  const paymentNote = sp.payment === "returned"
+    ? "Welcome back. If you completed your card payment, your commitment updates automatically once the payment confirms — that can take a few minutes."
+    : sp.payment === "cancelled" ? "Your card payment was cancelled before it completed, so no charge was made. You can try again below, or wire the funds instead."
+    : sp.payment === "error" ? "We couldn't open the card checkout just now. Please try again, or wire the funds using the instructions in your subscription documents."
+    : sp.payment === "unavailable" ? "Card payments aren't available right now. Please wire the funds using the instructions in your subscription documents."
+    : null;
 
   return (
     <div className="max-w-[1180px]">
@@ -73,6 +85,11 @@ export default async function OfferingDetail({ params }: { params: Promise<{ id:
                   <div><dt className="label">Contributed</dt><dd>{mine.contributed ? fmtUSD(mine.contributed) : "--"}</dd></div>
                 </dl>
               </Card>
+              {paymentNote && (
+                <Card>
+                  <p className="text-sm">{paymentNote}</p>
+                </Card>
+              )}
               <Card>
                 <h2 className="text-2xl font-bold">Steps To Invest</h2>
                 <table className="w-full mt-3">
@@ -82,11 +99,21 @@ export default async function OfferingDetail({ params }: { params: Promise<{ id:
                       <td><Link href={`/investor/settings/profile/entities/${mine.entityId}`} className="btn btn-secondary !py-1">Edit</Link></td></tr>
                     <tr className="border-b hair"><td className="py-3">Sign Documents</td><td><Alert /></td>
                       <td>{sig ? <Link href={`/investor/documents/signatures/${sig.pageId}`} className="btn btn-primary !py-1 px-6">Sign</Link> : <span className="muted">Signed</span>}</td></tr>
-                    <tr><td className="py-3">Send Funds</td><td><Alert /></td>
-                      <td><a href="#send-funds" title="Stub — payments are not connected" data-stub="payment">I sent my capital</a></td></tr>
+                    <tr><td className="py-3">Send Funds</td><td>{funded ? <Check /> : <Alert />}</td>
+                      <td>{funded ? <span className="muted">Funded</span>
+                        : payEnabled ? (
+                          <form action={payByCardAction.bind(null, o.portalId)}>
+                            <button type="submit" className="btn btn-primary !py-1 px-6">Pay by card</button>
+                          </form>)
+                        : <a href="#send-funds" title="Stub — payments are not connected" data-stub="payment">I sent my capital</a>}</td></tr>
                   </tbody>
                 </table>
-                <p className="text-xs muted mt-2">STUB: Edit / “I sent my capital” are placeholders; no payment or funds-transfer integration exists in this build.</p>
+                {payEnabled && !funded && (
+                  <p className="text-xs muted mt-2">Pay by card opens our payment provider&apos;s secure checkout for your outstanding balance of {fmtUSD(balance)}; the site itself never sees your card number. Your commitment is marked funded automatically once the payment confirms. You can also wire funds using the instructions in your subscription documents.</p>
+                )}
+                {!payEnabled && (
+                  <p className="text-xs muted mt-2">STUB: Edit / “I sent my capital” are placeholders; no payment or funds-transfer integration exists in this build.</p>
+                )}
               </Card>
             </>
           ) : (
