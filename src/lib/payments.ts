@@ -10,8 +10,8 @@ import { must, supabase } from "./supabase";
 //  1. createCardSession() opens a checkout via POST /api/v1/payment and stores
 //     the returned reference_id against the commitment.
 //  2. The provider calls the account's registered callback URL when an order
-//     closes; a small fan-out Worker forwards it here (and to the other site
-//     sharing the demo account). The receiver verifies the HMAC signature,
+//     closes; a small fan-out function forwards it here (and to the other
+//     site sharing the demo account). The receiver verifies the HMAC signature,
 //     then does NOT trust the message: it fetches the order back from the
 //     provider and only marks paid when paymentState is FILLED for exactly
 //     the amount the session asked for.

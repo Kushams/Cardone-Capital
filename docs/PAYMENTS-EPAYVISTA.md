@@ -18,8 +18,17 @@ settles as USDC to the merchant account's payout wallet.
    provider; the provider minimum is US$20.
 3. The provider POSTs a "CLOSED" callback to the account's one registered
    callback URL. Because the demo account also serves the World Bridge
-   Meridian site, that URL is a small fan-out Worker (`tools/epv-router/`)
-   which forwards every callback, untouched, to both sites' receivers.
+   Meridian site, that URL is a small fan-out function which forwards every
+   callback, untouched, to both sites' receivers. The provider requires the
+   callback to sit on the account's registered store host, so the fan-out
+   lives as a Supabase edge function (`epv-fanout`, source in the World
+   Bridge Meridian repo at `supabase/functions/epv-fanout/`) on the same
+   host as WBM's own receiver — an earlier Cloudflare Worker version
+   (`tools/epv-router/`) was superseded for that reason and is not used.
+   Each receiver only ever acts on payments it created itself (matched by
+   the stored reference), so notifications stay separated by business:
+   portal payments notify the investor and invest@cardonecapitalportal.us,
+   WBM payments notify WBM's own inbox, and the other site ignores them.
 4. The portal receiver (`src/app/api/payments/epayvista/route.ts`) verifies
    the `X-EPV-Signature` HMAC (SHA-256 of the raw body, keyed with
    `EPV_CALLBACK_SECRET`), ignores references it never opened, then fetches
@@ -50,7 +59,7 @@ its own ePayVista merchant account with its own payout wallet, and:**
 2. Register the new account's callback URL directly as
    `https://investors.cardonecapitalportal.us/api/payments/epayvista`
    (provider API: `POST /api/v1/merchant/callback`), retiring the fan-out
-   router for the portal.
+   function for the portal.
 3. Confirm the payout wallet in the provider dashboard belongs to Cardone.
 
 Until that swap is done, card funding is a demonstration of the flow, not a

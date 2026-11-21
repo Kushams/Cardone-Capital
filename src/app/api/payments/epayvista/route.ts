@@ -4,7 +4,7 @@ import { logActivity } from "@/lib/activity";
 import { notifyClient, notifyStaff } from "@/lib/notify";
 
 // ePayVista payment callback receiver. The provider's account has ONE
-// registered callback URL (a small fan-out Worker), which forwards every
+// registered callback URL (a small fan-out function), which forwards every
 // callback here as well as to the other demo site sharing the account — so
 // references this portal never opened are answered 200 "unknown" and ignored,
 // exactly like the sibling receiver does for ours.
