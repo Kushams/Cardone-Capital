@@ -17,22 +17,22 @@ settles as USDC to the merchant account's payout wallet.
    page. Card payments on the provider's page are US cards only, per the
    provider; the provider minimum is US$20.
 3. The provider POSTs a "CLOSED" callback to the account's one registered
-   callback URL. Because the demo account also serves the World Bridge
-   Meridian site, that URL is a small fan-out function which forwards every
-   callback, untouched, to both sites' receivers. The provider requires the
-   callback to sit on the account's registered store host, so the fan-out
-   lives as a Supabase edge function (`epv-fanout`, source in the World
-   Bridge Meridian repo at `supabase/functions/epv-fanout/`) on the same
-   host as WBM's own receiver — an earlier Cloudflare Worker version
-   (`tools/epv-router/`) was superseded for that reason and is not used.
-   The registered callback URL is
-   `https://rkevnmqofvqdmjujlrvd.supabase.co/functions/v1/be27534a-8838-419d-ace3-886197006378`
-   (the deploy API assigned the function a UUID slug; in the Supabase
-   dashboard it is the function named `epv-fanout` in the WBM project).
-   Each receiver only ever acts on payments it created itself (matched by
-   the stored reference), so notifications stay separated by business:
-   portal payments notify the investor and invest@cardonecapitalportal.us,
-   WBM payments notify WBM's own inbox, and the other site ignores them.
+   callback URL. Since 2026-11-22 the portal runs on its **own dedicated
+   ePayVista account** (merchant 1128), and that account's callback URL is
+   registered directly at the portal's own receiver:
+   `https://investors.cardonecapitalportal.us/api/payments/epayvista`.
+   No intermediary is involved. (History: the portal originally shared the
+   builder's demo account with the World Bridge Meridian site, and
+   callbacks passed through a Supabase edge-function fan-out, `epv-fanout`,
+   because the provider keys an account's "store" by its callback host and
+   the shared account's host was WBM's backend. The fan-out was deleted on
+   2026-11-22 when both sites moved to dedicated accounts; its source
+   remains in both repos under `supabase/functions/epv-fanout/` as a
+   backup only. An even earlier Cloudflare Worker version
+   (`tools/epv-router/`) was superseded and is not used.) The receiver
+   only ever acts on payments it created itself (matched by the stored
+   reference), and portal payments notify the investor and
+   invest@cardonecapitalportal.us.
 4. The portal receiver (`src/app/api/payments/epayvista/route.ts`) verifies
    the `X-EPV-Signature` HMAC (SHA-256 of the raw body, keyed with
    `EPV_CALLBACK_SECRET`), ignores references it never opened, then fetches
@@ -66,18 +66,20 @@ same manual check as a wire. One report per transaction hash.
 
 ## ⚠️ Handover requirement — read before inviting real investors
 
-The merchant account behind the keys above is the **builder's own demo
-account**, shared with his other demo site, settling to his own payments
-wallet. That is acceptable only while the portal holds demo data and demo
+The merchant account behind the keys above is the **builder's own
+dedicated Cardone account** (merchant 1128, opened 2026-11-22), settling
+to his own payout wallet. It is no longer shared with any other site.
+That is acceptable only while the portal holds demo data and demo
 accounts. **Before any real investor is invited, Cardone Capital must open
-its own ePayVista merchant account with its own payout wallet, and:**
+its own ePayVista merchant account in the firm's name, with its own
+payout wallet, and:**
 
 1. Replace the `EPV_API_KEY` and `EPV_CALLBACK_SECRET` Worker secrets with
    the new account's values.
 2. Register the new account's callback URL directly as
    `https://investors.cardonecapitalportal.us/api/payments/epayvista`
-   (provider API: `POST /api/v1/merchant/callback`), retiring the fan-out
-   function for the portal.
+   (the same address the current dedicated account uses; set it in the
+   provider dashboard's Developer settings).
 3. Confirm the payout wallet in the provider dashboard belongs to Cardone.
 4. Replace every wallet address in `src/data/cryptoPayments.ts` with
    Cardone Capital's own wallets (or empty the list to switch the manual
